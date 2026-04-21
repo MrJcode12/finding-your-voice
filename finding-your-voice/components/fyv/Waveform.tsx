@@ -13,6 +13,20 @@ export interface WaveformProps {
    * falls back to a synthetic breathing animation so the room never feels dead.
    */
   fftData?: ArrayLike<number> | null;
+  /** True while Kai's audio is playing — flips particle orbit direction. */
+  isPlaying?: boolean;
+}
+
+function usePrefersReducedMotion() {
+  const [reduced, setReduced] = React.useState(false);
+  React.useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduced(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return reduced;
 }
 
 function useSyntheticTick(active: boolean) {
@@ -36,49 +50,125 @@ export function Waveform({
   active = true,
   thinking = false,
   fftData,
+  isPlaying = false,
 }: WaveformProps) {
   const tick = useSyntheticTick(active);
+  const reducedMotion = usePrefersReducedMotion();
 
   const heights = React.useMemo(() => {
-    const hasLiveFft =
+    // User has mic energy — render a calm, slow wave (not raw FFT, which is
+    // too jumpy for this tone). Mic FFT is ignored while Kai plays, because
+    // speaker echo would otherwise paint the bars as if the user were talking.
+    const userSpeaking =
       !thinking &&
+      !isPlaying &&
       fftData != null &&
       fftData.length > 0 &&
-      // at least one bin has energy — otherwise fall back to synthetic
       Array.from(fftData as ArrayLike<number>).some((v) => v > 2);
-
-    if (hasLiveFft) {
-      const data = fftData as ArrayLike<number>;
-      return Array.from({ length: bars }, (_, i) => {
-        const idx = Math.floor((i / bars) * data.length);
-        const v = (data[idx] ?? 0) / 255;
-        return Math.max(0.08, Math.min(1, v));
-      });
-    }
 
     const now = tick * 0.035;
     return Array.from({ length: bars }, (_, i) => {
       const breath = Math.sin(now * 0.5 + i * 0.12) * 0.5 + 0.5;
-      const voice = thinking
-        ? 0.18 + Math.sin(now * 0.9 + i * 0.4) * 0.08
-        : Math.abs(Math.sin(now * 1.2 + i * 0.6)) * 0.6 +
+      let voice: number;
+      if (thinking) {
+        voice = 0.18 + Math.sin(now * 0.9 + i * 0.4) * 0.08;
+      } else if (isPlaying) {
+        // Kai speaking — most active / fastest pattern.
+        voice =
+          Math.abs(Math.sin(now * 1.2 + i * 0.6)) * 0.6 +
           Math.abs(Math.sin(now * 2.0 + i * 0.25)) * 0.3;
-      return Math.max(0.08, Math.min(1, breath * 0.4 + voice * 0.8));
+      } else if (userSpeaking) {
+        // User speaking — calmer, slower wave.
+        voice =
+          Math.abs(Math.sin(now * 0.7 + i * 0.3)) * 0.32 +
+          Math.abs(Math.sin(now * 1.1 + i * 0.18)) * 0.18;
+      } else {
+        // Idle listening — quiet breath.
+        voice = 0.1 + Math.sin(now * 0.4 + i * 0.2) * 0.05;
+      }
+      return Math.max(0.08, Math.min(1, breath * 0.25 + voice * 0.9));
     });
-  }, [tick, bars, thinking, fftData]);
+  }, [tick, bars, thinking, fftData, isPlaying]);
 
   // Particle ring is seeded once per mount — random placement has to stay stable
   // across renders, and `Math.random()` is impure so it can't live in useMemo.
   const [particles] = React.useState(() =>
     Array.from({ length: 14 }, (_, i) => ({
       id: i,
-      angle: (i * 360) / 14 + Math.random() * 20,
+      angle: ((i * 360) / 14 + Math.random() * 20) * (Math.PI / 180),
       radiusFactor: 0.55 + Math.random() * 0.15,
       dotSize: 3 + Math.random() * 3,
-      delay: Math.random() * 4000,
-      duration: 5000 + Math.random() * 3000,
+      breathPhase: Math.random() * Math.PI * 2,
     })),
   );
+
+  const particleRefs = React.useRef<Array<HTMLDivElement | null>>([]);
+
+  // rAF-driven particle motion: smoothed mic amplitude pulses the ring outward,
+  // orbit direction flips when Kai is speaking, and idle drift keeps the room
+  // feeling alive without mic input. Writes to DOM refs directly to avoid a
+  // re-render storm at 60fps.
+  React.useEffect(() => {
+    if (!active || reducedMotion) return;
+
+    let raf = 0;
+    let rotation = 0;
+    let level = 0;
+    let last = performance.now();
+
+    const loop = (now: number) => {
+      const dt = Math.min(now - last, 64);
+      last = now;
+
+      let target = 0;
+      if (fftData && fftData.length > 0) {
+        const data = fftData as ArrayLike<number>;
+        const start = Math.floor(data.length / 2);
+        let sum = 0;
+        let count = 0;
+        for (let i = start; i < data.length; i++) {
+          sum += data[i] ?? 0;
+          count++;
+        }
+        target = count > 0 ? sum / count / 255 : 0;
+        if (target < 0.04) target = 0;
+      }
+      const attack = target > level ? 0.35 : 0.08;
+      level += (target - level) * attack;
+
+      let omega = -0.00008; // idle CCW drift
+      if (thinking) omega = -0.00003;
+      else if (isPlaying) omega = 0.00012; // Kai speaking: reversed
+      else if (level > 0.05) omega = -0.00008 - level * 0.0002;
+      rotation += omega * dt;
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const el = particleRefs.current[i];
+        if (!el) continue;
+        const angle = p.angle + rotation;
+        const breath =
+          Math.sin(now / 2400 + p.breathPhase) * 0.5 + 0.5; // 0..1
+        const playPulse = isPlaying ? Math.sin(now / 600 + p.breathPhase) * 0.06 : 0;
+        const pullIn = thinking ? -0.05 : 0;
+        const radius =
+          size * p.radiusFactor * (1 + level * 0.28 + playPulse + pullIn);
+        const x = Math.cos(angle) * radius;
+        const y = Math.sin(angle) * radius;
+        const baseOpacity = thinking ? 0.18 : 0.25;
+        const opacity = Math.min(
+          0.95,
+          baseOpacity + level * 0.55 + breath * 0.12,
+        );
+        el.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px)`;
+        el.style.opacity = String(opacity);
+      }
+
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [active, reducedMotion, fftData, isPlaying, thinking, particles, size]);
 
   return (
     <div
@@ -121,25 +211,29 @@ export function Waveform({
         />
       ))}
 
-      {/* Particles */}
-      {particles.map((p) => {
+      {/* Particles — positions driven by the rAF loop above. Initial transform
+          places them at their seeded angle so the first paint is correct. */}
+      {particles.map((p, i) => {
         const radius = size * p.radiusFactor;
-        const x = Math.cos((p.angle * Math.PI) / 180) * radius;
-        const y = Math.sin((p.angle * Math.PI) / 180) * radius;
+        const x = Math.cos(p.angle) * radius;
+        const y = Math.sin(p.angle) * radius;
         return (
           <div
             key={p.id}
+            ref={(el) => {
+              particleRefs.current[i] = el;
+            }}
             style={{
               position: "absolute",
-              left: `calc(50% + ${x}px)`,
-              top: `calc(50% + ${y}px)`,
+              left: "50%",
+              top: "50%",
               width: p.dotSize,
               height: p.dotSize,
               borderRadius: "50%",
               background: "var(--fyv-accent)",
-              opacity: 0.35,
-              transform: "translate(-50%,-50%)",
-              animation: `fyv-float ${p.duration}ms cubic-bezier(0.4,0,0.6,1) ${p.delay}ms infinite, fyv-breathe 3200ms cubic-bezier(0.4,0,0.6,1) ${p.delay}ms infinite`,
+              opacity: reducedMotion ? 0.3 : 0.25,
+              transform: `translate(-50%, -50%) translate(${x}px, ${y}px)`,
+              willChange: "transform, opacity",
             }}
           />
         );

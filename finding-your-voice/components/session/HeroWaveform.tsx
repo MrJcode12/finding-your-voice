@@ -6,9 +6,10 @@ export interface HeroWaveformProps {
   fft: ArrayLike<number> | null | undefined;
   thinking: boolean;
   kaiLabel: string;
+  isPlaying: boolean;
 }
 
-export function HeroWaveform({ fft, thinking, kaiLabel }: HeroWaveformProps) {
+export function HeroWaveform({ fft, thinking, kaiLabel, isPlaying }: HeroWaveformProps) {
   return (
     <div
       style={{
@@ -39,7 +40,14 @@ export function HeroWaveform({ fft, thinking, kaiLabel }: HeroWaveformProps) {
           animation: "fyv-scale-in 900ms var(--fyv-ease-out) 200ms both",
         }}
       >
-        <Waveform size={460} bars={34} active thinking={thinking} fftData={fft} />
+        <Waveform
+          size={460}
+          bars={34}
+          active
+          thinking={thinking}
+          fftData={fft}
+          isPlaying={isPlaying}
+        />
       </div>
       <div
         style={{
@@ -49,7 +57,11 @@ export function HeroWaveform({ fft, thinking, kaiLabel }: HeroWaveformProps) {
           animation: "fyv-fade-in 700ms var(--fyv-ease-out) 700ms both",
         }}
       >
-        {thinking ? "thinking about what you said" : "listening"}
+        {thinking
+          ? "thinking about what you said"
+          : isPlaying
+            ? `${kaiLabel} is talking`
+            : "listening"}
       </div>
     </div>
   );

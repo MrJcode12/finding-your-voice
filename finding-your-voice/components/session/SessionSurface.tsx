@@ -73,7 +73,7 @@ export default function SessionSurface(props: EviConnectProps) {
       }}
     >
       <SessionTopBar timestamp={timestamp ?? "00:00"} />
-      <HeroWaveform fft={fft} thinking={thinking} kaiLabel={kaiLabel} />
+      <HeroWaveform fft={fft} thinking={thinking} kaiLabel={kaiLabel} isPlaying={isPlaying} />
       <TranscriptRibbon entries={transcript} kaiLabel={kaiLabel} />
       <div
         style={{
