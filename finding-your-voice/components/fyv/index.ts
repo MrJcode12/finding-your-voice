@@ -16,3 +16,5 @@ export { Wordmark } from "./Wordmark";
 export { BackButton } from "./BackButton";
 export type { BackButtonProps } from "./BackButton";
 export type { WaveformProps, WobbleProps } from "./Waveform";
+export { AmbientOrbs } from "./AmbientOrbs";
+export type { AmbientOrbsProps, AmbientOrbsVariant } from "./AmbientOrbs";

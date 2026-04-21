@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { BackButton, Button } from "@/components/fyv";
+import { AmbientOrbs, BackButton, Button } from "@/components/fyv";
 
 export interface SessionStartScreenProps {
   kaiName: string;
@@ -28,10 +28,14 @@ export function SessionStartScreen({
         justifyContent: "center",
         padding: 48,
         textAlign: "center",
+        position: "relative",
       }}
     >
+      <AmbientOrbs variant="circles" />
       <div
         style={{
+          position: "relative",
+          zIndex: 1,
           width: "100%",
           maxWidth: 520,
           display: "flex",

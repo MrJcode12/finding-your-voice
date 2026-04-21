@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
+  AmbientOrbs,
   BackButton,
   Button,
   Card,
@@ -33,10 +34,14 @@ export default function PersonalizationPage() {
         alignItems: "center",
         justifyContent: "center",
         padding: 48,
+        position: "relative",
       }}
     >
+      <AmbientOrbs variant="circles" />
       <div
         style={{
+          position: "relative",
+          zIndex: 1,
           width: "100%",
           maxWidth: 560,
           display: "flex",

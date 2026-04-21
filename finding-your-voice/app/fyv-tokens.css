@@ -248,6 +248,47 @@
 .fyv-breathe { animation: fyv-breathe var(--fyv-dur-breath) var(--fyv-ease-breath) infinite; }
 .fyv-float   { animation: fyv-float 4800ms var(--fyv-ease-breath) infinite; }
 
+/* Ambient roaming orbs — large translate loops so the blobs drift across the
+   viewport rather than hovering. Each orb picks two of the four with a
+   different period to avoid looking synced. */
+@keyframes fyv-drift-a {
+  0%   { transform: translate(0, 0); }
+  25%  { transform: translate(14vw, 10vh); }
+  50%  { transform: translate(22vw, -8vh); }
+  75%  { transform: translate(6vw, -14vh); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes fyv-drift-b {
+  0%   { transform: translate(0, 0); }
+  25%  { transform: translate(-18vw, -6vh); }
+  50%  { transform: translate(-10vw, 14vh); }
+  75%  { transform: translate(8vw, 10vh); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes fyv-drift-c {
+  0%   { transform: translate(0, 0); }
+  33%  { transform: translate(10vw, -12vh); }
+  66%  { transform: translate(-14vw, 8vh); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes fyv-drift-d {
+  0%   { transform: translate(0, 0); }
+  20%  { transform: translate(-8vw, 12vh); }
+  60%  { transform: translate(16vw, 6vh); }
+  100% { transform: translate(0, 0); }
+}
+
+@keyframes fyv-orb-pop {
+  0%   { transform: scale(1);    opacity: 1; }
+  30%  { transform: scale(1.25); opacity: 0.95; }
+  100% { transform: scale(0);    opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fyv-orb { animation: none !important; }
+  .fyv-orb-inner { animation: none !important; }
+}
+
 /* ============ PAGE & ELEMENT TRANSITIONS ============ */
 
 @keyframes fyv-fade-up {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Button, Card, Caps, Eyebrow } from "@/components/fyv";
+import { AmbientOrbs, Button, Card, Caps, Eyebrow } from "@/components/fyv";
 
 type Feature = {
   step: string;
@@ -58,8 +58,14 @@ export default function LandingPage() {
     <div
       className="fyv-grid-bg frame"
       data-screen-label="landing"
-      style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}
+      style={{
+        minHeight: "100vh",
+        display: "flex",
+        flexDirection: "column",
+        position: "relative",
+      }}
     >
+      <AmbientOrbs variant="circles" />
       <nav
         style={{
           display: "flex",
@@ -67,6 +73,8 @@ export default function LandingPage() {
           alignItems: "center",
           padding: "28px 72px",
           fontSize: 14,
+          position: "relative",
+          zIndex: 1,
         }}
       >
         <div
@@ -105,6 +113,7 @@ export default function LandingPage() {
           textAlign: "center",
           padding: "64px 24px 96px",
           position: "relative",
+          zIndex: 1,
         }}
       >
         <Eyebrow
@@ -164,7 +173,7 @@ export default function LandingPage() {
 
       <section
         id="how"
-        style={{ padding: "48px 72px 96px", position: "relative" }}
+        style={{ padding: "48px 72px 96px", position: "relative", zIndex: 1 }}
       >
         <div style={{ maxWidth: 1120, margin: "0 auto" }}>
           <div style={{ textAlign: "center", marginBottom: 56 }}>
@@ -244,10 +253,16 @@ export default function LandingPage() {
         style={{
           padding: "96px 72px",
           borderTop: "1px solid var(--fyv-border)",
+          position: "relative",
+          zIndex: 1,
+          overflow: "hidden",
         }}
       >
+        <AmbientOrbs variant="circles" contained />
         <div
           style={{
+            position: "relative",
+            zIndex: 1,
             maxWidth: 1120,
             margin: "0 auto",
             display: "grid",
@@ -329,6 +344,8 @@ export default function LandingPage() {
           color: "var(--fyv-fg-quiet)",
           fontSize: 12,
           letterSpacing: "0.06em",
+          position: "relative",
+          zIndex: 1,
         }}
       >
         <div>© Finding Your Voice 2026</div>
