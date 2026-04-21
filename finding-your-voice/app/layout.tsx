@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import { GeistSans } from "geist/font/sans";
-import { GeistMono } from "geist/font/mono";
 import { Inter, Fraunces } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/utils";
@@ -27,15 +25,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({
   children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+}: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" data-accent="lilac">
       <body
         className={cn(
-          GeistSans.variable,
-          GeistMono.variable,
           inter.variable,
           fraunces.variable,
           "flex flex-col min-h-screen",

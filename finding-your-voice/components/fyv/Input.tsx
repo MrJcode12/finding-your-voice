@@ -11,7 +11,8 @@ export interface InputProps
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ label, onChange, onFocus, onBlur, value, placeholder, autoFocus, id, ...rest }, ref) => {
     const [focused, setFocused] = React.useState(false);
-    const inputId = id ?? React.useId();
+    const autoId = React.useId();
+    const inputId = id ?? autoId;
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 8, width: "100%" }}>
         {label && (

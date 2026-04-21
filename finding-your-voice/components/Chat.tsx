@@ -4,20 +4,9 @@ import { VoiceProvider } from "@humeai/voice-react";
 import SessionSurface from "./session/SessionSurface";
 import { setLlmKeyForChat } from "@/app/actions/set-llm-key";
 import { recordVoiceEvent } from "@/utils/e2e-hooks";
-import type { Hume } from "hume";
+import type { EviConnectProps } from "@/lib/evi-types";
 
-type ChatProps = (
-  | { accessToken: string; apiKey?: never }
-  | { apiKey: string; accessToken?: never }
-) & {
-  sessionSettings?: Hume.empathicVoice.SessionSettings;
-};
-
-export default function ClientComponent({
-  accessToken,
-  apiKey,
-  sessionSettings,
-}: ChatProps) {
+export default function Chat(props: EviConnectProps) {
   return (
     <VoiceProvider
       onMessage={async (msg) => {
@@ -27,10 +16,7 @@ export default function ClientComponent({
         }
       }}
     >
-      <SessionSurface
-        {...(apiKey != null ? { apiKey } : { accessToken: accessToken! })}
-        sessionSettings={sessionSettings}
-      />
+      <SessionSurface {...props} />
     </VoiceProvider>
   );
 }

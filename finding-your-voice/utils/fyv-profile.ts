@@ -13,6 +13,9 @@ export const ACCENT_COLORS: Record<Accent, string> = {
   pink: "#EC7BA8",
 };
 
+const DEFAULT_ACCENT: Accent = "lilac";
+const DEFAULT_KAI_NAME = "Kai";
+
 const KEY_ACCENT = "fyv-accent";
 const KEY_NAME = "fyv-name";
 const KEY_KAI_NAME = "fyv-kai-name";
@@ -21,7 +24,7 @@ function isAccent(v: unknown): v is Accent {
   return typeof v === "string" && (ACCENTS as readonly string[]).includes(v);
 }
 
-function readLS(key: string): string | null {
+function readLocal(key: string): string | null {
   if (typeof window === "undefined") return null;
   try {
     return window.localStorage.getItem(key);
@@ -30,61 +33,80 @@ function readLS(key: string): string | null {
   }
 }
 
-function writeLS(key: string, value: string) {
+function writeLocal(key: string, value: string) {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(key, value);
+    // `storage` only fires cross-tab; dispatch a synthetic same-tab event so
+    // all subscribers on this page re-read.
+    window.dispatchEvent(new StorageEvent("storage", { key, newValue: value }));
   } catch {
-    // ignore (private mode, quota, etc.)
+    // quota exceeded / private mode — silently ignore
   }
 }
 
+function subscribeToStorage(key: string, listener: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const handler = (e: StorageEvent) => {
+    if (e.key === null || e.key === key) listener();
+  };
+  window.addEventListener("storage", handler);
+  return () => window.removeEventListener("storage", handler);
+}
+
 /**
- * Reads accent from localStorage, keeps document.documentElement.dataset.accent
- * in sync, and returns a setter that persists. Default accent is "lilac"
- * (matches the SSR default set in layout.tsx).
+ * Reads `key` from localStorage and stays subscribed to both cross-tab and
+ * same-tab updates. SSR renders return the provided `serverDefault` so the
+ * first client paint matches the server HTML (no hydration mismatch).
  */
+function useLocalStorage(
+  key: string,
+  serverDefault: string,
+): [string, (next: string) => void] {
+  const subscribe = React.useCallback(
+    (listener: () => void) => subscribeToStorage(key, listener),
+    [key],
+  );
+  const getSnapshot = React.useCallback(
+    () => readLocal(key) ?? serverDefault,
+    [key, serverDefault],
+  );
+  const getServerSnapshot = React.useCallback(() => serverDefault, [serverDefault]);
+
+  const value = React.useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    getServerSnapshot,
+  );
+
+  const setValue = React.useCallback(
+    (next: string) => writeLocal(key, next),
+    [key],
+  );
+
+  return [value, setValue];
+}
+
 export function useAccent(): [Accent, (next: Accent) => void] {
-  const [accent, setAccentState] = React.useState<Accent>("lilac");
+  const [raw, setRaw] = useLocalStorage(KEY_ACCENT, DEFAULT_ACCENT);
+  const accent: Accent = isAccent(raw) ? raw : DEFAULT_ACCENT;
 
   React.useEffect(() => {
-    const stored = readLS(KEY_ACCENT);
-    if (isAccent(stored)) {
-      setAccentState(stored);
-      document.documentElement.dataset.accent = stored;
-    } else {
-      document.documentElement.dataset.accent = "lilac";
-    }
-  }, []);
+    document.documentElement.dataset.accent = accent;
+  }, [accent]);
 
-  const setAccent = React.useCallback((next: Accent) => {
-    setAccentState(next);
-    document.documentElement.dataset.accent = next;
-    writeLS(KEY_ACCENT, next);
-  }, []);
+  const setAccent = React.useCallback(
+    (next: Accent) => setRaw(next),
+    [setRaw],
+  );
 
   return [accent, setAccent];
 }
 
-/** Simple persisted string — used for user name + Kai's name. */
-function usePersistedString(
-  key: string,
-  initial: string,
-): [string, (next: string) => void] {
-  const [value, setValue] = React.useState(initial);
-  React.useEffect(() => {
-    const stored = readLS(key);
-    if (stored != null) setValue(stored);
-  }, [key]);
-  const set = React.useCallback(
-    (next: string) => {
-      setValue(next);
-      writeLS(key, next);
-    },
-    [key],
-  );
-  return [value, set];
+export function useName() {
+  return useLocalStorage(KEY_NAME, "");
 }
 
-export const useName = () => usePersistedString(KEY_NAME, "");
-export const useKaiName = () => usePersistedString(KEY_KAI_NAME, "Kai");
+export function useKaiName() {
+  return useLocalStorage(KEY_KAI_NAME, DEFAULT_KAI_NAME);
+}

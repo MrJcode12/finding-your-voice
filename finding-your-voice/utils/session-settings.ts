@@ -1,5 +1,15 @@
 import type { Hume } from "hume";
 
+/**
+ * Playwright fixture exercising every session-settings field. Snake-cased keys
+ * (`sample_rate`, `system_prompt`, …) are produced by the SDK at send-time; we
+ * author camelCase here.
+ *
+ * The `as` cast is intentional: the SDK's `SessionSettings` type disallows a
+ * few loose shapes that the test asserts over (e.g. `variables.userAge` as a
+ * number that the SDK later stringifies). Keeping the cast narrow — remove it
+ * once the SDK types catch up.
+ */
 export const E2E_SESSION_SETTINGS = {
   systemPrompt: "You are a helpful assistant",
   voiceId: "5bb7de05-c8fe-426a-8fcc-ba4fc4ce9f9c",

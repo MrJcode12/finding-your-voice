@@ -1,16 +1,15 @@
+import { notFound } from "next/navigation";
 import ChatLoader from "@/components/ChatLoader";
+import { isE2EEnabled, requireApiKey } from "@/lib/evi-auth";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function ApiKeyPage() {
-  const apiKey = process.env.HUME_API_KEY;
-  if (!apiKey?.trim()) {
-    throw new Error("The HUME_API_KEY environment variable is not set.");
-  }
-
+  if (!isE2EEnabled()) notFound();
+  const apiKey = requireApiKey();
   return (
-    <div className={"grow flex flex-col"}>
+    <div className="grow flex flex-col">
       <ChatLoader apiKey={apiKey} />
     </div>
   );

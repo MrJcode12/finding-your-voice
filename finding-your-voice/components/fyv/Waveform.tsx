@@ -67,17 +67,17 @@ export function Waveform({
     });
   }, [tick, bars, thinking, fftData]);
 
-  const particles = React.useMemo(
-    () =>
-      Array.from({ length: 14 }, (_, i) => ({
-        id: i,
-        angle: (i * 360) / 14 + Math.random() * 20,
-        radius: size * 0.55 + Math.random() * size * 0.15,
-        dotSize: 3 + Math.random() * 3,
-        delay: Math.random() * 4000,
-        duration: 5000 + Math.random() * 3000,
-      })),
-    [size],
+  // Particle ring is seeded once per mount — random placement has to stay stable
+  // across renders, and `Math.random()` is impure so it can't live in useMemo.
+  const [particles] = React.useState(() =>
+    Array.from({ length: 14 }, (_, i) => ({
+      id: i,
+      angle: (i * 360) / 14 + Math.random() * 20,
+      radiusFactor: 0.55 + Math.random() * 0.15,
+      dotSize: 3 + Math.random() * 3,
+      delay: Math.random() * 4000,
+      duration: 5000 + Math.random() * 3000,
+    })),
   );
 
   return (
@@ -123,8 +123,9 @@ export function Waveform({
 
       {/* Particles */}
       {particles.map((p) => {
-        const x = Math.cos((p.angle * Math.PI) / 180) * p.radius;
-        const y = Math.sin((p.angle * Math.PI) / 180) * p.radius;
+        const radius = size * p.radiusFactor;
+        const x = Math.cos((p.angle * Math.PI) / 180) * radius;
+        const y = Math.sin((p.angle * Math.PI) / 180) * radius;
         return (
           <div
             key={p.id}

@@ -3,43 +3,52 @@
 import { useRouter } from "next/navigation";
 import { Button, Card, Caps, Eyebrow } from "@/components/fyv";
 
-const features = [
+type Feature = {
+  step: string;
+  category: string;
+  title: string;
+  body: string;
+};
+
+type GrownupCard = { title: string; body: string };
+
+const features: Feature[] = [
   {
-    n: "01",
-    cat: "Ask",
-    t: "Bring any question",
-    d: "Even the ones that feel dumb. Especially those. Kai is trained to take every question seriously.",
+    step: "01",
+    category: "Ask",
+    title: "Bring any question",
+    body: "Even the ones that feel dumb. Especially those. Kai is trained to take every question seriously.",
   },
   {
-    n: "02",
-    cat: "Think",
-    t: "Get one question back, not a lecture",
-    d: "No right answers. No grades. Just something good to think about — at your pace.",
+    step: "02",
+    category: "Think",
+    title: "Get one question back, not a lecture",
+    body: "No right answers. No grades. Just something good to think about — at your pace.",
   },
   {
-    n: "03",
-    cat: "Notice",
-    t: "See yourself getting braver",
-    d: "A little scorecard that celebrates the moment you pushed back, changed your mind, or asked something hard.",
+    step: "03",
+    category: "Notice",
+    title: "See yourself getting braver",
+    body: "A little scorecard that celebrates the moment you pushed back, changed your mind, or asked something hard.",
   },
 ];
 
-const grownupCards = [
+const grownupCards: GrownupCard[] = [
   {
-    k: "Trained to be safe",
-    v: "Kai is specifically fine-tuned for kid conversations — no inappropriate content, no pressure, no judgment.",
+    title: "Trained to be safe",
+    body: "Kai is specifically fine-tuned for kid conversations — no inappropriate content, no pressure, no judgment.",
   },
   {
-    k: "Private by default",
-    v: "No transcripts stored. Parents can export or delete sessions any time.",
+    title: "Private by default",
+    body: "No transcripts stored. Parents can export or delete sessions any time.",
   },
   {
-    k: "Not a tutor",
-    v: "Kai never gives answers or grades. It only asks better questions.",
+    title: "Not a tutor",
+    body: "Kai never gives answers or grades. It only asks better questions.",
   },
   {
-    k: "10 minutes a day",
-    v: "Short, unhurried sessions. Designed to be a treat, not a task.",
+    title: "10 minutes a day",
+    body: "Short, unhurried sessions. Designed to be a treat, not a task.",
   },
 ];
 
@@ -174,9 +183,9 @@ export default function LandingPage() {
               gap: 20,
             }}
           >
-            {features.map((f, i) => (
+            {features.map((feature, i) => (
               <Card
-                key={f.n}
+                key={feature.step}
                 style={{
                   padding: 32,
                   animation: `fyv-fade-up 700ms var(--fyv-ease-out) ${900 + i * 140}ms both`,
@@ -200,9 +209,9 @@ export default function LandingPage() {
                     letterSpacing: "0.04em",
                   }}
                 >
-                  {f.n}
+                  {feature.step}
                 </div>
-                <Caps style={{ marginBottom: 14 }}>{f.cat}</Caps>
+                <Caps style={{ marginBottom: 14 }}>{feature.category}</Caps>
                 <div
                   style={{
                     fontSize: 22,
@@ -212,7 +221,7 @@ export default function LandingPage() {
                     lineHeight: 1.2,
                   }}
                 >
-                  {f.t}
+                  {feature.title}
                 </div>
                 <div
                   style={{
@@ -221,7 +230,7 @@ export default function LandingPage() {
                     lineHeight: 1.55,
                   }}
                 >
-                  {f.d}
+                  {feature.body}
                 </div>
               </Card>
             ))}
@@ -283,9 +292,9 @@ export default function LandingPage() {
             <Button variant="outline">Read the parent guide</Button>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {grownupCards.map((x) => (
+            {grownupCards.map((card) => (
               <div
-                key={x.k}
+                key={card.title}
                 style={{
                   padding: "20px 24px",
                   background: "#fff",
@@ -295,7 +304,7 @@ export default function LandingPage() {
                 }}
               >
                 <div style={{ fontSize: 15, fontWeight: 500, marginBottom: 6 }}>
-                  {x.k}
+                  {card.title}
                 </div>
                 <div
                   style={{
@@ -304,7 +313,7 @@ export default function LandingPage() {
                     lineHeight: 1.55,
                   }}
                 >
-                  {x.v}
+                  {card.body}
                 </div>
               </div>
             ))}

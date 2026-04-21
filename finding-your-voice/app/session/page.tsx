@@ -1,21 +1,11 @@
-import { fetchAccessToken } from "hume";
 import ChatLoader from "@/components/ChatLoader";
+import { mintAccessToken } from "@/lib/evi-auth";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function SessionPage() {
-  if (!process.env.HUME_API_KEY) {
-    throw new Error("The HUME_API_KEY environment variable is not set.");
-  }
-  if (!process.env.HUME_SECRET_KEY) {
-    throw new Error("The HUME_SECRET_KEY environment variable is not set.");
-  }
-  const accessToken = await fetchAccessToken({
-    apiKey: String(process.env.HUME_API_KEY),
-    secretKey: String(process.env.HUME_SECRET_KEY),
-  });
-
+  const accessToken = await mintAccessToken();
   return (
     <div className="grow flex flex-col">
       <ChatLoader accessToken={accessToken} />

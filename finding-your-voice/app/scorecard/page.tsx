@@ -27,12 +27,18 @@ const sessionDateLabel = () => {
   return `Session · ${date} · ${time}`;
 };
 
-const questionRows = [
-  { l: "Meta", v: 75, n: 4 },
-  { l: "Challenging", v: 55, n: 3 },
-  { l: "Extending", v: 33, n: 2 },
-  { l: "Connecting", v: 33, n: 2 },
-  { l: "Clarifying", v: 16, n: 1 },
+type QuestionBreakdownRow = {
+  label: string;
+  percent: number;
+  count: number;
+};
+
+const questionRows: QuestionBreakdownRow[] = [
+  { label: "Meta", percent: 75, count: 4 },
+  { label: "Challenging", percent: 55, count: 3 },
+  { label: "Extending", percent: 33, count: 2 },
+  { label: "Connecting", percent: 33, count: 2 },
+  { label: "Clarifying", percent: 16, count: 1 },
 ];
 
 export default function ScorecardPage() {
@@ -40,15 +46,19 @@ export default function ScorecardPage() {
   const [kaiName] = useKaiName();
   const kai = kaiName || "Kai";
 
-  const [label, setLabel] = React.useState<string>("Session · …");
-  React.useEffect(() => {
-    setLabel(sessionDateLabel());
-  }, []);
+  // Date label is client-only (user's locale/timezone). useSyncExternalStore
+  // returns the placeholder during SSR and the real label on the client without
+  // triggering a hydration mismatch warning.
+  const label = React.useSyncExternalStore(
+    () => () => {},
+    () => sessionDateLabel(),
+    () => "Session · …",
+  );
 
-  const stats = [
-    { n: "12", l: "questions asked" },
-    { n: "7", l: `pushbacks on ${kai}` },
-    { n: "1", l: "mind changed" },
+  const stats: { value: string; label: string }[] = [
+    { value: "12", label: "questions asked" },
+    { value: "7", label: `pushbacks on ${kai}` },
+    { value: "1", label: "mind changed" },
   ];
 
   return (
@@ -171,9 +181,9 @@ export default function ScorecardPage() {
             gap: 16,
           }}
         >
-          {stats.map((s, i) => (
+          {stats.map((stat, i) => (
             <Card
-              key={s.l}
+              key={stat.label}
               style={{
                 animation: `fyv-fade-up 600ms var(--fyv-ease-out) ${1400 + i * 120}ms both`,
               }}
@@ -189,10 +199,10 @@ export default function ScorecardPage() {
                   marginBottom: 8,
                 }}
               >
-                {s.n}
+                {stat.value}
               </div>
               <div style={{ fontSize: 14, color: "var(--fyv-fg-muted)" }}>
-                {s.l}
+                {stat.label}
               </div>
             </Card>
           ))}
@@ -226,9 +236,9 @@ export default function ScorecardPage() {
               12 total
             </div>
           </div>
-          {questionRows.map((r, i) => (
+          {questionRows.map((row, i) => (
             <div
-              key={r.l}
+              key={row.label}
               style={{
                 display: "grid",
                 gridTemplateColumns: "140px 1fr 40px",
@@ -247,7 +257,7 @@ export default function ScorecardPage() {
                   color: "var(--fyv-fg-muted)",
                 }}
               >
-                {r.l}
+                {row.label}
               </div>
               <div
                 style={{
@@ -259,7 +269,7 @@ export default function ScorecardPage() {
               >
                 <div
                   style={{
-                    width: `${r.v}%`,
+                    width: `${row.percent}%`,
                     height: "100%",
                     background: "var(--fyv-accent)",
                     borderRadius: 999,
@@ -276,7 +286,7 @@ export default function ScorecardPage() {
                   fontWeight: 500,
                 }}
               >
-                {r.n}
+                {row.count}
               </div>
             </div>
           ))}
