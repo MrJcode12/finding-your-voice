@@ -24,7 +24,7 @@ export default function StartCall({
         ? { type: "apiKey", value: apiKey }
         : { type: "accessToken", value: accessToken! },
     ...(sessionSettings != null && { sessionSettings }),
-    // configId: "<YOUR_CONFIG_ID>"
+    configId: process.env.NEXT_PUBLIC_HUME_CONFIG_ID
   };
 
   return (

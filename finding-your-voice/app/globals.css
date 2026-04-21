@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./fyv-tokens.css";
 
 /* Register theme tokens for Tailwind v4 so utilities like border-border, font-sans work */
 @theme {
