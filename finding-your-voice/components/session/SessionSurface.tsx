@@ -8,7 +8,7 @@ import {
   type ConnectOptions,
 } from "@humeai/voice-react";
 import { useRouter } from "next/navigation";
-import { useKaiName } from "@/utils/fyv-profile";
+import { useKaiName, useName } from "@/utils/fyv-profile";
 import type { EviConnectProps } from "@/lib/evi-types";
 import { HeroWaveform } from "./HeroWaveform";
 import { SessionStartScreen } from "./SessionStartScreen";
@@ -25,6 +25,7 @@ export default function SessionSurface(props: EviConnectProps) {
   const _timestamp = useCallDurationTimestamp();
   void _timestamp;
   const [kaiName] = useKaiName();
+  const [userName] = useName();
 
   const transcript = useTranscript(messages);
   const thinking = useThinking(status, messages, isPlaying);
@@ -33,19 +34,40 @@ export default function SessionSurface(props: EviConnectProps) {
   const kaiLabel = displayKaiName.toLowerCase();
 
   const handleStart = React.useCallback(() => {
+    // Variables interpolate into the Hume system prompt ({{user_name}}, etc.).
+    // Keys must match the prompt exactly or Hume leaves the raw placeholder in
+    // place. Sent with the initial handshake — equivalent to firing
+    // `sendSessionSettings` immediately after connect, minus the race.
+    const variables = {
+      user_name: userName || "friend",
+      ai_name: displayKaiName,
+      datetime: new Date().toLocaleString("en-US", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+    };
+    const sessionSettings = {
+      type: "session_settings" as const,
+      ...(props.sessionSettings ?? {}),
+      variables: {
+        ...(props.sessionSettings?.variables ?? {}),
+        ...variables,
+      },
+    };
     const connectOptions: ConnectOptions = {
       auth:
         props.apiKey != null
           ? { type: "apiKey", value: props.apiKey }
           : { type: "accessToken", value: props.accessToken },
-      ...(props.sessionSettings != null && {
-        sessionSettings: props.sessionSettings,
-      }),
+      sessionSettings,
       configId: process.env.NEXT_PUBLIC_HUME_CONFIG_ID,
     };
     // Failures surface through `status.value`; the UI reflects them there.
     connect(connectOptions).catch(() => {});
-  }, [connect, props]);
+  }, [connect, props, userName, displayKaiName]);
 
   const handleEnd = React.useCallback(async () => {
     await disconnect();
