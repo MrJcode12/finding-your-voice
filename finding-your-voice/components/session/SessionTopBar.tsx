@@ -1,40 +1,45 @@
 "use client";
 
+import { TextLink } from "@/components/fyv";
+
+// The session duration is tracked internally via `useCallDurationTimestamp` in
+// SessionSurface (available for the scorecard), but we don't surface it here —
+// watching a clock count up creates implicit pressure to "perform." The
+// breathing dot alone signals "we're connected."
 export interface SessionTopBarProps {
-  timestamp: string;
+  onEnd: () => void;
 }
 
-export function SessionTopBar({ timestamp }: SessionTopBarProps) {
+export function SessionTopBar({ onEnd }: SessionTopBarProps) {
   return (
     <div
       style={{
         display: "flex",
         justifyContent: "flex-end",
         alignItems: "center",
+        gap: 14,
         padding: "24px 48px",
         zIndex: 3,
       }}
     >
-      <div
+      <span
         style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 14,
-          color: "var(--fyv-fg-muted)",
-          fontSize: 13,
+          width: 6,
+          height: 6,
+          borderRadius: 999,
+          background: "var(--fyv-accent)",
+          animation: "fyv-breathe 1800ms var(--fyv-ease-breath) infinite",
+        }}
+      />
+      <TextLink
+        href="#"
+        onClick={(e) => {
+          e.preventDefault();
+          onEnd();
         }}
       >
-        <span
-          style={{
-            width: 6,
-            height: 6,
-            borderRadius: 999,
-            background: "var(--fyv-accent)",
-            animation: "fyv-breathe 1800ms var(--fyv-ease-breath) infinite",
-          }}
-        />
-        <span style={{ fontVariantNumeric: "tabular-nums" }}>{timestamp}</span>
-      </div>
+        end session
+      </TextLink>
     </div>
   );
 }

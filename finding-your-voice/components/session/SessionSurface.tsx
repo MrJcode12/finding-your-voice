@@ -8,7 +8,6 @@ import {
   type ConnectOptions,
 } from "@humeai/voice-react";
 import { useRouter } from "next/navigation";
-import { TextLink } from "@/components/fyv";
 import { useKaiName } from "@/utils/fyv-profile";
 import type { EviConnectProps } from "@/lib/evi-types";
 import { HeroWaveform } from "./HeroWaveform";
@@ -21,7 +20,10 @@ export default function SessionSurface(props: EviConnectProps) {
   const router = useRouter();
   const { status, connect, disconnect, messages, isPlaying } = useVoice();
   const fft = useMicFft();
-  const timestamp = useCallDurationTimestamp();
+  // Duration is tracked internally (for the scorecard) but intentionally not
+  // surfaced in-session — watching a clock count up creates implicit pressure.
+  const _timestamp = useCallDurationTimestamp();
+  void _timestamp;
   const [kaiName] = useKaiName();
 
   const transcript = useTranscript(messages);
@@ -72,27 +74,9 @@ export default function SessionSurface(props: EviConnectProps) {
         overflow: "hidden",
       }}
     >
-      <SessionTopBar timestamp={timestamp ?? "00:00"} />
+      <SessionTopBar onEnd={() => void handleEnd()} />
       <HeroWaveform fft={fft} thinking={thinking} kaiLabel={kaiLabel} isPlaying={isPlaying} />
       <TranscriptRibbon entries={transcript} kaiLabel={kaiLabel} />
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "center",
-          padding: "0 48px 36px",
-          zIndex: 3,
-        }}
-      >
-        <TextLink
-          href="#"
-          onClick={(e) => {
-            e.preventDefault();
-            void handleEnd();
-          }}
-        >
-          end session
-        </TextLink>
-      </div>
     </div>
   );
 }

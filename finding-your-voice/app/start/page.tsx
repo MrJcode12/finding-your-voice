@@ -76,7 +76,7 @@ export default function PersonalizationPage() {
               animation: "fyv-fade-up 600ms var(--fyv-ease-out) 280ms both",
             }}
           >
-            Just two quick things so Kai knows how to talk to you.
+            Just three quick things so your friend knows how to talk to you.
           </p>
         </div>
 

@@ -137,7 +137,7 @@ export default function LandingPage() {
             animation: "fyv-fade-up 700ms var(--fyv-ease-out) 360ms both",
           }}
         >
-          Kai is a voice friend trained to help you figure things out — without
+          Finding Your Voice is a voice friend trained to help you figure things out — without
           judging, grading, or giving you the answer. Half-thoughts welcome.
           Weird questions welcome. You lead.
         </p>
