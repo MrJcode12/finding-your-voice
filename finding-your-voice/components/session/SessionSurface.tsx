@@ -71,11 +71,67 @@ export default function SessionSurface(props: EviConnectProps) {
   // `sessionStartedAt` latches on the first "connected" transition so we don't
   // retroactively move it when the hook re-runs.
   const startedAtRef = React.useRef<number | null>(null);
+  // Latches once we've ever been connected, so the Hume-initiated-disconnect
+  // effect below knows the difference between "fresh page load" (not yet
+  // connected) and "was in a conversation, Hume hung up."
+  const wasConnectedRef = React.useRef(false);
+  // Guards against both the user-initiated end path AND the Hume-initiated
+  // disconnect effect racing to snapshot + navigate. Whichever fires first
+  // wins; the other short-circuits.
+  const hasEndedRef = React.useRef(false);
+  // Captures snapshot inputs in a ref so the Hume-disconnect effect can read
+  // the latest values without re-subscribing on every message.
+  const endInputsRef = React.useRef({
+    userName,
+    displayKaiName,
+    accent,
+  });
+  endInputsRef.current = { userName, displayKaiName, accent };
+
+  // Hume's VoiceProvider resets `messages` to [] on disconnect, which would
+  // clobber the derived `messageHistory` before our snapshot effect reads it
+  // — leaving us with an empty transcript and the scorecard falling back to
+  // the "no user turns" empty state. Latch into refs that only grow so we
+  // always snapshot the richest view we've seen.
+  const latchedHistoryRef = React.useRef<MessageEntry[]>([]);
+  const latchedPushbackRef = React.useRef(0);
   React.useEffect(() => {
-    if (status.value === "connected" && startedAtRef.current == null) {
-      startedAtRef.current = Date.now();
+    if (messageHistory.length >= latchedHistoryRef.current.length) {
+      latchedHistoryRef.current = messageHistory;
+      latchedPushbackRef.current = pushbackCount;
+    }
+  }, [messageHistory, pushbackCount]);
+
+  React.useEffect(() => {
+    if (status.value === "connected") {
+      wasConnectedRef.current = true;
+      if (startedAtRef.current == null) {
+        startedAtRef.current = Date.now();
+      }
     }
   }, [status.value]);
+
+  // Hume-initiated disconnect (timeout, server-closed, network error) — mirror
+  // the user-initiated end path: snapshot and route to /closing. Without this,
+  // the render below falls through to SessionStartScreen because
+  // `status.value !== "connected"`, stranding the user with no summary.
+  React.useEffect(() => {
+    if (hasEndedRef.current) return;
+    if (!wasConnectedRef.current) return;
+    if (status.value === "connected" || status.value === "connecting") return;
+    hasEndedRef.current = true;
+    const inputs = endInputsRef.current;
+    saveSessionSnapshot({
+      startedAt: startedAtRef.current ?? Date.now(),
+      endedAt: Date.now(),
+      userName: inputs.userName || "",
+      kaiName: inputs.displayKaiName,
+      accent: inputs.accent,
+      pushbackCount: latchedPushbackRef.current,
+      messageHistory: latchedHistoryRef.current,
+    });
+    router.push("/closing");
+  }, [status.value, router]);
 
   const handleStart = React.useCallback(() => {
     // Variables interpolate into the Hume system prompt ({{user_name}}, etc.).
@@ -115,30 +171,31 @@ export default function SessionSurface(props: EviConnectProps) {
   }, [connect, props, userName, displayKaiName, accent]);
 
   const handleEnd = React.useCallback(async () => {
+    if (hasEndedRef.current) return;
+    hasEndedRef.current = true;
     // Snapshot BEFORE disconnect+navigate — VoiceProvider unmounts and the
-    // messages array disappears with it.
+    // messages array disappears with it. Reads from the latched refs so a
+    // race with Hume's own disconnect (which clears `messages`) can't
+    // clobber the snapshot to empty.
     saveSessionSnapshot({
       startedAt: startedAtRef.current ?? Date.now(),
       endedAt: Date.now(),
       userName: userName || "",
       kaiName: displayKaiName,
       accent,
-      pushbackCount,
-      messageHistory,
+      pushbackCount: latchedPushbackRef.current,
+      messageHistory: latchedHistoryRef.current,
     });
     await disconnect();
     router.push("/closing");
-  }, [
-    disconnect,
-    router,
-    userName,
-    displayKaiName,
-    accent,
-    pushbackCount,
-    messageHistory,
-  ]);
+  }, [disconnect, router, userName, displayKaiName, accent]);
 
   if (status.value !== "connected") {
+    // Hume-disconnect path is mid-navigating to /closing; don't flash the
+    // start screen on the way out.
+    if (hasEndedRef.current || wasConnectedRef.current) {
+      return null;
+    }
     return (
       <SessionStartScreen
         kaiName={displayKaiName}
