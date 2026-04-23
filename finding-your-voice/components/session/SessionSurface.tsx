@@ -8,7 +8,12 @@ import {
   type ConnectOptions,
 } from "@humeai/voice-react";
 import { useRouter } from "next/navigation";
-import { useKaiName, useName } from "@/utils/fyv-profile";
+import { useAccent, useKaiName, useName } from "@/utils/fyv-profile";
+import {
+  isPushback,
+  saveSessionSnapshot,
+  type MessageEntry,
+} from "@/utils/session-capture";
 import type { EviConnectProps } from "@/lib/evi-types";
 import { HeroWaveform } from "./HeroWaveform";
 import { SessionStartScreen } from "./SessionStartScreen";
@@ -26,12 +31,50 @@ export default function SessionSurface(props: EviConnectProps) {
   void _timestamp;
   const [kaiName] = useKaiName();
   const [userName] = useName();
+  const [accent] = useAccent();
 
   const transcript = useTranscript(messages);
   const thinking = useThinking(status, messages, isPlaying);
 
   const displayKaiName = kaiName || "Kai";
   const kaiLabel = displayKaiName.toLowerCase();
+
+  // Capture pipeline — runs entirely in-memory during the session.
+  //
+  // `messageHistory` mirrors useTranscript's message-shaping but keeps every
+  // entry (not just the last N) with timestamps for the scorecard. We compute
+  // both messageHistory and pushbackCount from `messages` every render — they
+  // are pure derivations of a ref-stable array, so this is cheap and avoids
+  // the double-count foot-gun of an onMessage-side incrementing counter.
+  const messageHistory = React.useMemo<MessageEntry[]>(() => {
+    const out: MessageEntry[] = [];
+    for (const m of messages) {
+      if (m.type === "user_message" && m.message?.content) {
+        out.push({ who: "you", text: m.message.content });
+      } else if (m.type === "assistant_message" && m.message?.content) {
+        out.push({ who: "kai", text: m.message.content });
+      }
+    }
+    return out;
+  }, [messages]);
+
+  const pushbackCount = React.useMemo(
+    () =>
+      messageHistory.reduce(
+        (acc, m) => (m.who === "you" && isPushback(m.text) ? acc + 1 : acc),
+        0,
+      ),
+    [messageHistory],
+  );
+
+  // `sessionStartedAt` latches on the first "connected" transition so we don't
+  // retroactively move it when the hook re-runs.
+  const startedAtRef = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    if (status.value === "connected" && startedAtRef.current == null) {
+      startedAtRef.current = Date.now();
+    }
+  }, [status.value]);
 
   const handleStart = React.useCallback(() => {
     // Variables interpolate into the Hume system prompt ({{user_name}}, etc.).
@@ -41,6 +84,7 @@ export default function SessionSurface(props: EviConnectProps) {
     const variables = {
       user_name: userName || "friend",
       ai_name: displayKaiName,
+      user_color: accent,
       datetime: new Date().toLocaleString("en-US", {
         weekday: "long",
         month: "long",
@@ -67,12 +111,31 @@ export default function SessionSurface(props: EviConnectProps) {
     };
     // Failures surface through `status.value`; the UI reflects them there.
     connect(connectOptions).catch(() => {});
-  }, [connect, props, userName, displayKaiName]);
+  }, [connect, props, userName, displayKaiName, accent]);
 
   const handleEnd = React.useCallback(async () => {
+    // Snapshot BEFORE disconnect+navigate — VoiceProvider unmounts and the
+    // messages array disappears with it.
+    saveSessionSnapshot({
+      startedAt: startedAtRef.current ?? Date.now(),
+      endedAt: Date.now(),
+      userName: userName || "",
+      kaiName: displayKaiName,
+      accent,
+      pushbackCount,
+      messageHistory,
+    });
     await disconnect();
-    router.push("/scorecard");
-  }, [disconnect, router]);
+    router.push("/closing");
+  }, [
+    disconnect,
+    router,
+    userName,
+    displayKaiName,
+    accent,
+    pushbackCount,
+    messageHistory,
+  ]);
 
   if (status.value !== "connected") {
     return (

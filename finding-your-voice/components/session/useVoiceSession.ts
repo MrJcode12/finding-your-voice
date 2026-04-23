@@ -12,11 +12,12 @@ type VoiceStatus = ReturnType<typeof useVoice>["status"];
 export function useTranscript(messages: VoiceMessages): TranscriptEntry[] {
   return React.useMemo(() => {
     const entries: TranscriptEntry[] = [];
-    for (const m of messages) {
+    for (let i = 0; i < messages.length; i++) {
+      const m = messages[i];
       if (m.type === "user_message" && m.message?.content) {
-        entries.push({ who: "you", text: m.message.content });
+        entries.push({ id: i, who: "you", text: m.message.content });
       } else if (m.type === "assistant_message" && m.message?.content) {
-        entries.push({ who: "kai", text: m.message.content });
+        entries.push({ id: i, who: "kai", text: m.message.content });
       }
     }
     return entries.slice(-MAX_VISIBLE_TRANSCRIPT);

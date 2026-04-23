@@ -34,6 +34,7 @@ export default function RootLayout({
           fraunces.variable,
           "flex flex-col min-h-screen",
         )}
+        suppressHydrationWarning
       >
         <Wordmark />
         {children}

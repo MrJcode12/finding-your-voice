@@ -10,10 +10,28 @@ import {
   Eyebrow,
   TextLink,
 } from "@/components/fyv";
-import { useKaiName } from "@/utils/fyv-profile";
+import {
+  readCachedScorecard,
+  readSessionSnapshot,
+  subscribeCachedScorecard,
+  subscribeSnapshot,
+  writeCachedScorecard,
+  type QuestionType,
+  type ScorecardResponse,
+  type SessionSnapshot,
+} from "@/utils/session-capture";
 
-const sessionDateLabel = () => {
-  const d = new Date();
+const BREAKDOWN_ORDER: { key: QuestionType; label: string }[] = [
+  { key: "META", label: "Meta" },
+  { key: "CHALLENGING", label: "Challenging" },
+  { key: "EXPLORATORY", label: "Exploratory" },
+  { key: "CLARIFYING", label: "Clarifying" },
+  { key: "FACTUAL", label: "Factual" },
+];
+
+function formatSessionLabel(startedAt: number | null): string {
+  if (startedAt == null) return "Session · …";
+  const d = new Date(startedAt);
   const date = d.toLocaleDateString(undefined, {
     month: "long",
     day: "numeric",
@@ -25,41 +43,164 @@ const sessionDateLabel = () => {
     hour12: false,
   });
   return `Session · ${date} · ${time}`;
-};
+}
 
-type QuestionBreakdownRow = {
-  label: string;
-  percent: number;
-  count: number;
-};
+function useSessionSnapshot(): SessionSnapshot | null | undefined {
+  // undefined = not yet hydrated (SSR), null = no session present
+  return React.useSyncExternalStore(
+    subscribeSnapshot,
+    () => readSessionSnapshot(),
+    () => undefined as unknown as SessionSnapshot | null,
+  );
+}
 
-const questionRows: QuestionBreakdownRow[] = [
-  { label: "Meta", percent: 75, count: 4 },
-  { label: "Challenging", percent: 55, count: 3 },
-  { label: "Extending", percent: 33, count: 2 },
-  { label: "Connecting", percent: 33, count: 2 },
-  { label: "Clarifying", percent: 16, count: 1 },
-];
+function useCachedScorecard(startedAt: number | undefined) {
+  // Read the cached scorecard through the same subscription pattern — when
+  // the effect below writes the response to localStorage, this hook re-reads
+  // and the page updates without any setState-in-effect.
+  return React.useSyncExternalStore(
+    subscribeCachedScorecard,
+    () => (startedAt != null ? readCachedScorecard(startedAt) : null),
+    () => null,
+  );
+}
 
 export default function ScorecardPage() {
   const router = useRouter();
-  const [kaiName] = useKaiName();
-  const kai = kaiName || "Kai";
+  const snapshot = useSessionSnapshot();
+  const scorecard = useCachedScorecard(
+    snapshot && snapshot !== undefined ? snapshot.startedAt : undefined,
+  );
 
-  // Date label is client-only (user's locale/timezone). useSyncExternalStore
-  // returns the placeholder during SSR and the real label on the client without
-  // triggering a hydration mismatch warning.
+  const [error, setError] = React.useState<string | null>(null);
+  // `loading` is derived — no state needed.
+  const loading = !!snapshot && !scorecard && !error;
+
+  // Fetch when we have a snapshot but no cached scorecard. The write lands in
+  // localStorage; `useCachedScorecard` picks it up via its subscription.
+  React.useEffect(() => {
+    if (!snapshot || scorecard) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/scorecard", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            messageHistory: snapshot.messageHistory,
+            pushbackCount: snapshot.pushbackCount,
+            userName: snapshot.userName,
+            kaiName: snapshot.kaiName,
+          }),
+        });
+        if (!res.ok) {
+          const msg = (await res.json().catch(() => ({}))).error ?? res.statusText;
+          if (!cancelled) setError(String(msg));
+          return;
+        }
+        const data = (await res.json()) as ScorecardResponse;
+        if (cancelled) return;
+        writeCachedScorecard(snapshot.startedAt, data);
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : "Unknown error");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [snapshot, scorecard]);
+
+  const kai = snapshot?.kaiName || "Kai";
   const label = React.useSyncExternalStore(
     () => () => {},
-    () => sessionDateLabel(),
+    () => formatSessionLabel(snapshot?.startedAt ?? null),
     () => "Session · …",
   );
 
+  // Empty state — no session in localStorage (direct link, cleared storage).
+  if (snapshot === null) {
+    return (
+      <div
+        className="fyv-grid-bg frame"
+        data-screen-label="scorecard-empty"
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 48,
+          textAlign: "center",
+        }}
+      >
+        <div
+          style={{
+            maxWidth: 480,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 24,
+          }}
+        >
+          <Eyebrow>no recent session</Eyebrow>
+          <h1 className="fyv-display" style={{ margin: 0 }}>
+            nothing to show{" "}
+            <span className="fyv-highlight">yet</span>.
+          </h1>
+          <p
+            style={{
+              color: "var(--fyv-fg-muted)",
+              fontSize: 16,
+              lineHeight: 1.55,
+              margin: 0,
+            }}
+          >
+            Your scorecard appears after a conversation. Start one and it will show
+            up here.
+          </p>
+          <Button variant="primary" onClick={() => router.push("/start")}>
+            Start a session →
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // SSR / pre-hydration — render nothing to avoid a mismatch.
+  if (snapshot === undefined) {
+    return (
+      <div
+        className="fyv-grid-bg frame"
+        style={{ minHeight: "100vh" }}
+        data-screen-label="scorecard-hydrating"
+      />
+    );
+  }
+
+  // Show user-turn count as a fallback so the stat card isn't sitting at 0
+  // during the loading window — AI refines it to actual question count later.
+  const localUserTurns = snapshot.messageHistory.filter(
+    (m) => m.who === "you",
+  ).length;
+  const questionsAsked = scorecard?.questionsAsked ?? localUserTurns;
+  const mindChanged = scorecard?.mindChanged ?? 0;
+
   const stats: { value: string; label: string }[] = [
-    { value: "12", label: "questions asked" },
-    { value: "7", label: `pushbacks on ${kai}` },
-    { value: "1", label: "mind changed" },
+    { value: String(questionsAsked), label: "questions asked" },
+    {
+      value: String(snapshot.pushbackCount),
+      label: `pushbacks on ${kai}`,
+    },
+    { value: String(mindChanged), label: "mind changed" },
   ];
+
+  const totalBreakdown = BREAKDOWN_ORDER.reduce(
+    (sum, { key }) => sum + (scorecard?.questionBreakdown[key] ?? 0),
+    0,
+  );
+  const maxCount = Math.max(
+    1,
+    ...BREAKDOWN_ORDER.map(({ key }) => scorecard?.questionBreakdown[key] ?? 0),
+  );
 
   return (
     <div
@@ -76,24 +217,104 @@ export default function ScorecardPage() {
           gap: 48,
         }}
       >
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "flex-end",
-            alignItems: "center",
-          }}
-        >
+        {/* Top: prominent loading banner while the scorecard generates, swaps
+            to the subtle date label once it's ready. */}
+        {loading ? (
           <div
             style={{
-              color: "var(--fyv-fg-quiet)",
-              fontSize: 13,
-              letterSpacing: "0.04em",
-              fontVariantNumeric: "tabular-nums",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: 14,
+              padding: "8px 24px",
+              textAlign: "center",
+              animation: "fyv-fade-in 500ms var(--fyv-ease-out) both",
             }}
           >
-            {label}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+              }}
+            >
+              {[0, 1, 2].map((i) => (
+                <span
+                  key={i}
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: 999,
+                    background: "var(--fyv-accent)",
+                    animation: `fyv-dots 1400ms cubic-bezier(0.4,0,0.6,1) ${i * 200}ms infinite`,
+                  }}
+                />
+              ))}
+            </div>
+            <div
+              style={{
+                fontFamily: "var(--fyv-font-serif)",
+                fontSize: 22,
+                fontStyle: "italic",
+                color: "var(--fyv-fg)",
+                lineHeight: 1.3,
+              }}
+            >
+              reading your conversation
+            </div>
+            <div
+              style={{
+                fontSize: 13,
+                color: "var(--fyv-fg-quiet)",
+                maxWidth: 420,
+                lineHeight: 1.5,
+              }}
+            >
+              finding the bravest question you asked and writing you a note —
+              this usually takes a few seconds.
+            </div>
           </div>
-        </div>
+        ) : (
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "flex-end",
+              alignItems: "center",
+              animation: "fyv-fade-in 400ms var(--fyv-ease-out) both",
+            }}
+          >
+            <div
+              style={{
+                color: "var(--fyv-fg-quiet)",
+                fontSize: 13,
+                letterSpacing: "0.04em",
+                fontVariantNumeric: "tabular-nums",
+              }}
+            >
+              {label}
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <Card style={{ padding: 24 }}>
+            <Caps style={{ marginBottom: 10, color: "var(--fyv-fg-muted)" }}>
+              couldn&apos;t load your scorecard
+            </Caps>
+            <div style={{ fontSize: 15, color: "var(--fyv-fg)" }}>{error}</div>
+            <div style={{ marginTop: 16 }}>
+              <TextLink
+                href="#"
+                onClick={(e) => {
+                  e.preventDefault();
+                  window.location.reload();
+                }}
+              >
+                try again
+              </TextLink>
+            </div>
+          </Card>
+        )}
 
         {/* Trophy */}
         <div
@@ -127,49 +348,57 @@ export default function ScorecardPage() {
               boxShadow: "var(--fyv-shadow-hero)",
             }}
           >
-            <Eyebrow
-              style={{
-                marginBottom: 28,
-                animation: "fyv-fade-up 600ms var(--fyv-ease-out) 400ms both",
-              }}
-            >
+            <Eyebrow style={{ marginBottom: 28 }}>
               The bravest question you asked today
             </Eyebrow>
             <div
               style={{
                 fontFamily: "var(--fyv-font-serif)",
-                fontSize: 44,
+                fontSize: scorecard ? 44 : 26,
                 fontWeight: 500,
-                lineHeight: 1.2,
+                lineHeight: 1.3,
                 letterSpacing: "-0.015em",
-                color: "var(--fyv-fg)",
+                color: scorecard ? "var(--fyv-fg)" : "var(--fyv-fg-muted)",
+                fontStyle: scorecard ? "normal" : "italic",
                 maxWidth: 720,
                 margin: "0 auto",
-                animation: "fyv-fade-up 800ms var(--fyv-ease-out) 580ms both",
+                minHeight: 56,
+                animation: scorecard
+                  ? "fyv-fade-in 500ms var(--fyv-ease-out) both"
+                  : "fyv-breathe 2400ms var(--fyv-ease-breath) infinite",
+                transition: "font-size 400ms var(--fyv-ease-out), color 400ms ease",
               }}
             >
-              &ldquo;What if the{" "}
-              <span className="fyv-highlight-paint">opposite</span> of
-              loneliness isn&apos;t having friends — what if it&apos;s just
-              being known?&rdquo;
+              {scorecard
+                ? `“${scorecard.bestQuestion.text}”`
+                : "looking back through what you asked…"}
             </div>
-            <div
-              style={{
-                marginTop: 36,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 14,
-                animation: "fyv-fade-in 700ms var(--fyv-ease-out) 1200ms both",
-              }}
-            >
-              <Badge active>Meta</Badge>
-              <span
-                style={{ color: "var(--fyv-fg-quiet)", fontSize: 13 }}
+            {scorecard && (
+              <div
+                style={{
+                  marginTop: 36,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 14,
+                  flexWrap: "wrap",
+                }}
               >
-                You made {kai} pause for 6 seconds.
-              </span>
-            </div>
+                <Badge active>
+                  {scorecard.bestQuestion.type.charAt(0) +
+                    scorecard.bestQuestion.type.slice(1).toLowerCase()}
+                </Badge>
+                <span
+                  style={{
+                    color: "var(--fyv-fg-quiet)",
+                    fontSize: 13,
+                    maxWidth: 560,
+                  }}
+                >
+                  {scorecard.bestQuestion.note}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -209,11 +438,7 @@ export default function ScorecardPage() {
         </div>
 
         {/* Question-type chart */}
-        <Card
-          style={{
-            animation: "fyv-fade-up 700ms var(--fyv-ease-out) 1800ms both",
-          }}
-        >
+        <Card>
           <div
             style={{
               display: "flex",
@@ -233,63 +458,66 @@ export default function ScorecardPage() {
                 textTransform: "uppercase",
               }}
             >
-              12 total
+              {totalBreakdown} total
             </div>
           </div>
-          {questionRows.map((row, i) => (
-            <div
-              key={row.label}
-              style={{
-                display: "grid",
-                gridTemplateColumns: "140px 1fr 40px",
-                alignItems: "center",
-                gap: 16,
-                padding: "10px 0",
-                animation: `fyv-fade-in 500ms var(--fyv-ease-out) ${2000 + i * 100}ms both`,
-              }}
-            >
+          {BREAKDOWN_ORDER.map(({ key, label: rowLabel }) => {
+            const count = scorecard?.questionBreakdown[key] ?? 0;
+            const percent = Math.round((count / maxCount) * 100);
+            return (
               <div
+                key={key}
                 style={{
-                  fontSize: 11,
-                  fontWeight: 500,
-                  letterSpacing: "0.18em",
-                  textTransform: "uppercase",
-                  color: "var(--fyv-fg-muted)",
-                }}
-              >
-                {row.label}
-              </div>
-              <div
-                style={{
-                  height: 8,
-                  background: "var(--fyv-bg-subtle)",
-                  borderRadius: 999,
-                  overflow: "hidden",
+                  display: "grid",
+                  gridTemplateColumns: "140px 1fr 40px",
+                  alignItems: "center",
+                  gap: 16,
+                  padding: "10px 0",
                 }}
               >
                 <div
                   style={{
-                    width: `${row.percent}%`,
-                    height: "100%",
-                    background: "var(--fyv-accent)",
-                    borderRadius: 999,
-                    animation: `fyv-bar-grow 1200ms var(--fyv-ease-out) ${2100 + i * 100}ms both`,
+                    fontSize: 11,
+                    fontWeight: 500,
+                    letterSpacing: "0.18em",
+                    textTransform: "uppercase",
+                    color: "var(--fyv-fg-muted)",
                   }}
-                />
+                >
+                  {rowLabel}
+                </div>
+                <div
+                  style={{
+                    height: 8,
+                    background: "var(--fyv-bg-subtle)",
+                    borderRadius: 999,
+                    overflow: "hidden",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${percent}%`,
+                      height: "100%",
+                      background: "var(--fyv-accent)",
+                      borderRadius: 999,
+                      transition: "width 800ms var(--fyv-ease-out)",
+                    }}
+                  />
+                </div>
+                <div
+                  style={{
+                    fontSize: 13,
+                    color: "var(--fyv-fg-muted)",
+                    textAlign: "right",
+                    fontVariantNumeric: "tabular-nums",
+                    fontWeight: 500,
+                  }}
+                >
+                  {count}
+                </div>
               </div>
-              <div
-                style={{
-                  fontSize: 13,
-                  color: "var(--fyv-fg-muted)",
-                  textAlign: "right",
-                  fontVariantNumeric: "tabular-nums",
-                  fontWeight: 500,
-                }}
-              >
-                {row.count}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </Card>
 
         {/* Tips */}
@@ -300,32 +528,42 @@ export default function ScorecardPage() {
             gap: 16,
           }}
         >
-          <Card
-            style={{
-              padding: 28,
-              animation: "fyv-fade-up 600ms var(--fyv-ease-out) 2600ms both",
-            }}
-          >
+          <Card style={{ padding: 28 }}>
             <Caps style={{ marginBottom: 16 }}>What took courage</Caps>
-            <div style={{ fontSize: 17, lineHeight: 1.5, color: "var(--fyv-fg)" }}>
-              You asked something you weren&apos;t sure you&apos;d get right —
-              and sat with it for 40 whole seconds instead of backing down.
+            <div
+              style={{
+                fontSize: scorecard ? 17 : 15,
+                lineHeight: 1.5,
+                color: scorecard ? "var(--fyv-fg)" : "var(--fyv-fg-muted)",
+                fontStyle: scorecard ? "normal" : "italic",
+                minHeight: 50,
+                animation: scorecard
+                  ? "fyv-fade-in 500ms var(--fyv-ease-out) both"
+                  : "fyv-breathe 2400ms var(--fyv-ease-breath) infinite",
+              }}
+            >
+              {scorecard?.whatTookCourage ??
+                "finding the moment you showed up…"}
             </div>
           </Card>
-          <Card
-            style={{
-              padding: 28,
-              animation: "fyv-fade-up 600ms var(--fyv-ease-out) 2720ms both",
-            }}
-          >
-            <Caps
-              style={{ marginBottom: 16, color: "var(--fyv-fg-muted)" }}
-            >
+          <Card style={{ padding: 28 }}>
+            <Caps style={{ marginBottom: 16, color: "var(--fyv-fg-muted)" }}>
               Try tomorrow
             </Caps>
-            <div style={{ fontSize: 17, lineHeight: 1.5, color: "var(--fyv-fg)" }}>
-              Ask at least one <span className="fyv-highlight">&ldquo;why&rdquo;</span>{" "}
-              question before {kai} does.
+            <div
+              style={{
+                fontSize: scorecard ? 17 : 15,
+                lineHeight: 1.5,
+                color: scorecard ? "var(--fyv-fg)" : "var(--fyv-fg-muted)",
+                fontStyle: scorecard ? "normal" : "italic",
+                minHeight: 50,
+                animation: scorecard
+                  ? "fyv-fade-in 500ms var(--fyv-ease-out) both"
+                  : "fyv-breathe 2400ms var(--fyv-ease-breath) infinite",
+              }}
+            >
+              {scorecard?.tryTomorrow ??
+                "thinking of one small thing worth trying…"}
             </div>
           </Card>
         </div>
@@ -338,7 +576,6 @@ export default function ScorecardPage() {
             alignItems: "center",
             gap: 24,
             paddingTop: 8,
-            animation: "fyv-fade-in 700ms var(--fyv-ease-out) 2900ms both",
           }}
         >
           <Button variant="primary" onClick={() => router.push("/session")}>

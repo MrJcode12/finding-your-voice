@@ -1,6 +1,6 @@
 "use client";
 
-export type TranscriptEntry = { who: "you" | "kai"; text: string };
+export type TranscriptEntry = { id: number; who: "you" | "kai"; text: string };
 
 export interface TranscriptRibbonProps {
   entries: TranscriptEntry[];
@@ -25,12 +25,12 @@ export function TranscriptRibbon({ entries, kaiLabel }: TranscriptRibbonProps) {
       {entries.map((entry, i) => {
         const isYou = entry.who === "you";
         const isLast = i === entries.length - 1;
-        // Key by content so that animation only fires on newly-inserted nodes;
-        // older entries stay put as the window scrolls.
-        const key = `${entry.who}:${entry.text}`;
         return (
           <div
-            key={key}
+            // Keyed by source-message index: unique even if the student says
+            // the same short phrase twice, and stable across renders so
+            // animation only fires for newly-inserted nodes.
+            key={entry.id}
             style={{
               display: "flex",
               flexDirection: "column",
