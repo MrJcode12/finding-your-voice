@@ -85,16 +85,22 @@ export default function SessionSurface(props: EviConnectProps) {
     userName,
     displayKaiName,
     accent,
-    pushbackCount,
-    messageHistory,
   });
-  endInputsRef.current = {
-    userName,
-    displayKaiName,
-    accent,
-    pushbackCount,
-    messageHistory,
-  };
+  endInputsRef.current = { userName, displayKaiName, accent };
+
+  // Hume's VoiceProvider resets `messages` to [] on disconnect, which would
+  // clobber the derived `messageHistory` before our snapshot effect reads it
+  // — leaving us with an empty transcript and the scorecard falling back to
+  // the "no user turns" empty state. Latch into refs that only grow so we
+  // always snapshot the richest view we've seen.
+  const latchedHistoryRef = React.useRef<MessageEntry[]>([]);
+  const latchedPushbackRef = React.useRef(0);
+  React.useEffect(() => {
+    if (messageHistory.length >= latchedHistoryRef.current.length) {
+      latchedHistoryRef.current = messageHistory;
+      latchedPushbackRef.current = pushbackCount;
+    }
+  }, [messageHistory, pushbackCount]);
 
   React.useEffect(() => {
     if (status.value === "connected") {
@@ -121,8 +127,8 @@ export default function SessionSurface(props: EviConnectProps) {
       userName: inputs.userName || "",
       kaiName: inputs.displayKaiName,
       accent: inputs.accent,
-      pushbackCount: inputs.pushbackCount,
-      messageHistory: inputs.messageHistory,
+      pushbackCount: latchedPushbackRef.current,
+      messageHistory: latchedHistoryRef.current,
     });
     router.push("/closing");
   }, [status.value, router]);
@@ -168,27 +174,21 @@ export default function SessionSurface(props: EviConnectProps) {
     if (hasEndedRef.current) return;
     hasEndedRef.current = true;
     // Snapshot BEFORE disconnect+navigate — VoiceProvider unmounts and the
-    // messages array disappears with it.
+    // messages array disappears with it. Reads from the latched refs so a
+    // race with Hume's own disconnect (which clears `messages`) can't
+    // clobber the snapshot to empty.
     saveSessionSnapshot({
       startedAt: startedAtRef.current ?? Date.now(),
       endedAt: Date.now(),
       userName: userName || "",
       kaiName: displayKaiName,
       accent,
-      pushbackCount,
-      messageHistory,
+      pushbackCount: latchedPushbackRef.current,
+      messageHistory: latchedHistoryRef.current,
     });
     await disconnect();
     router.push("/closing");
-  }, [
-    disconnect,
-    router,
-    userName,
-    displayKaiName,
-    accent,
-    pushbackCount,
-    messageHistory,
-  ]);
+  }, [disconnect, router, userName, displayKaiName, accent]);
 
   if (status.value !== "connected") {
     // Hume-disconnect path is mid-navigating to /closing; don't flash the
