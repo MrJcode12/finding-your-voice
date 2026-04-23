@@ -1,0 +1,362 @@
+/* =========================================================================
+   Finding Your Voice — Colors & Type
+   Adapted from design_handoff_finding_your_voice/colors_and_type.css.
+   NOTE: the runtime-active accent is exposed as `--fyv-accent` (not `--accent`)
+   to avoid colliding with shadcn's HSL `--accent` token used by the existing
+   primitives in components/ui/. All .fyv-* utilities and components/fyv/*
+   primitives read from `--fyv-accent`.
+   Fonts are loaded via next/font in app/layout.tsx; no @import here.
+   ========================================================================= */
+
+:root {
+  /* Paper neutrals */
+  --fyv-bg:            #FBFAF7;
+  --fyv-bg-elevated:   #FFFFFF;
+  --fyv-bg-subtle:     #F3F1EC;
+  --fyv-bg-ink:        #1A1A1C;
+
+  /* Borders & grid */
+  --fyv-border:        #E8E5DF;
+  --fyv-border-strong: #D6D1C6;
+  --fyv-grid-dot:      #D8D3C6;
+  --fyv-grid-line:     #ECE8DF;
+
+  /* Text on paper */
+  --fyv-fg:            #1A1A1C;
+  --fyv-fg-muted:      #6B6760;
+  --fyv-fg-quiet:      #A29D92;
+  --fyv-fg-whisper:    #C8C3B7;
+
+  /* Accent palette (five, one active) */
+  --fyv-accent-lilac:  #8B7DFF;
+  --fyv-accent-sky:    #5AA9F6;
+  --fyv-accent-leaf:   #39C179;
+  --fyv-accent-mango:  #FF9A3C;
+  --fyv-accent-pink:   #EC7BA8;
+
+  /* Default active accent (overridden by [data-accent="..."] on <html>) */
+  --fyv-accent: var(--fyv-accent-lilac);
+  --fyv-accent-soft: color-mix(in oklch, var(--fyv-accent) 18%, transparent);
+  --fyv-accent-glow: color-mix(in oklch, var(--fyv-accent) 40%, transparent);
+  --fyv-accent-wash: color-mix(in oklch, var(--fyv-accent) 8%, var(--fyv-bg));
+  --fyv-highlight:   color-mix(in srgb, var(--fyv-accent) 50%, #FFE8A8);
+
+  /* Type */
+  --fyv-font-sans:  var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --fyv-font-serif: var(--font-fraunces), "Iowan Old Style", Palatino, Georgia, serif;
+
+  --fyv-weight-regular: 400;
+  --fyv-weight-medium:  500;
+
+  --fyv-text-hero:    72px;
+  --fyv-text-display: 48px;
+  --fyv-text-h1:      36px;
+  --fyv-text-h2:      24px;
+  --fyv-text-body:    17px;
+  --fyv-text-small:   15px;
+  --fyv-text-micro:   13px;
+  --fyv-text-nano:    11px;
+
+  --fyv-leading-tight:   1.05;
+  --fyv-leading-snug:    1.2;
+  --fyv-leading-normal:  1.55;
+  --fyv-leading-relaxed: 1.7;
+
+  --fyv-tracking-tight:  -0.02em;
+  --fyv-tracking-normal: 0;
+  --fyv-tracking-caps:   0.18em;
+
+  /* Space — 4px grid */
+  --fyv-space-1:  4px;
+  --fyv-space-2:  8px;
+  --fyv-space-3:  12px;
+  --fyv-space-4:  16px;
+  --fyv-space-5:  24px;
+  --fyv-space-6:  32px;
+  --fyv-space-7:  48px;
+  --fyv-space-8:  64px;
+  --fyv-space-9:  96px;
+  --fyv-space-10: 128px;
+  --fyv-space-11: 192px;
+
+  /* Radii */
+  --fyv-radius-xs:   6px;
+  --fyv-radius-sm:   10px;
+  --fyv-radius-md:   16px;
+  --fyv-radius-lg:   24px;
+  --fyv-radius-xl:   32px;
+  --fyv-radius-pill: 999px;
+
+  /* Motion */
+  --fyv-ease-out:    cubic-bezier(0.22, 1, 0.36, 1);
+  --fyv-ease-in:     cubic-bezier(0.64, 0, 0.78, 0);
+  --fyv-ease-breath: cubic-bezier(0.4, 0, 0.6, 1);
+  --fyv-dur-fast:    160ms;
+  --fyv-dur-normal:  280ms;
+  --fyv-dur-slow:    600ms;
+  --fyv-dur-breath:  3200ms;
+  --fyv-dur-ripple:  2400ms;
+
+  /* Shadows */
+  --fyv-shadow-soft: 0 1px 2px rgba(40,30,10,0.04), 0 2px 6px rgba(40,30,10,0.03);
+  --fyv-shadow-lift: 0 4px 16px rgba(40,30,10,0.06), 0 16px 40px rgba(40,30,10,0.08);
+  --fyv-shadow-hero: 0 10px 40px rgba(40,30,10,0.08), 0 40px 80px rgba(40,30,10,0.10);
+  --fyv-shadow-glow: 0 0 80px var(--fyv-accent-glow);
+}
+
+/* Accent switching — set data-accent on <html> */
+[data-accent="lilac"] { --fyv-accent: var(--fyv-accent-lilac); }
+[data-accent="sky"]   { --fyv-accent: var(--fyv-accent-sky); }
+[data-accent="leaf"]  { --fyv-accent: var(--fyv-accent-leaf); }
+[data-accent="mango"] { --fyv-accent: var(--fyv-accent-mango); }
+[data-accent="pink"]  { --fyv-accent: var(--fyv-accent-pink); }
+[data-accent] {
+  --fyv-accent-soft: color-mix(in oklch, var(--fyv-accent) 18%, transparent);
+  --fyv-accent-glow: color-mix(in oklch, var(--fyv-accent) 40%, transparent);
+  --fyv-accent-wash: color-mix(in oklch, var(--fyv-accent) 8%, var(--fyv-bg));
+  --fyv-highlight:   color-mix(in srgb, var(--fyv-accent) 50%, #FFE8A8);
+}
+
+/* Grid backgrounds */
+.fyv-grid-bg {
+  background-color: var(--fyv-bg);
+  background-image: radial-gradient(circle, var(--fyv-grid-dot) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: 0 0;
+}
+
+.fyv-grid-lines {
+  background-color: var(--fyv-bg);
+  background-image:
+    linear-gradient(to right, var(--fyv-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--fyv-grid-line) 1px, transparent 1px);
+  background-size: 96px 96px;
+}
+
+/* Semantic text classes */
+.fyv-hero {
+  font-family: var(--fyv-font-sans);
+  font-weight: var(--fyv-weight-medium);
+  font-size: var(--fyv-text-hero);
+  line-height: var(--fyv-leading-tight);
+  letter-spacing: var(--fyv-tracking-tight);
+  color: var(--fyv-fg);
+}
+
+.fyv-display {
+  font-family: var(--fyv-font-sans);
+  font-weight: var(--fyv-weight-medium);
+  font-size: var(--fyv-text-display);
+  line-height: var(--fyv-leading-snug);
+  letter-spacing: var(--fyv-tracking-tight);
+  color: var(--fyv-fg);
+}
+
+.fyv-h1 {
+  font-family: var(--fyv-font-sans);
+  font-weight: var(--fyv-weight-medium);
+  font-size: var(--fyv-text-h1);
+  line-height: var(--fyv-leading-snug);
+  letter-spacing: var(--fyv-tracking-tight);
+  color: var(--fyv-fg);
+}
+
+.fyv-h2 {
+  font-family: var(--fyv-font-sans);
+  font-weight: var(--fyv-weight-medium);
+  font-size: var(--fyv-text-h2);
+  line-height: var(--fyv-leading-snug);
+  color: var(--fyv-fg);
+}
+
+.fyv-body {
+  font-family: var(--fyv-font-sans);
+  font-weight: var(--fyv-weight-regular);
+  font-size: var(--fyv-text-body);
+  line-height: var(--fyv-leading-normal);
+  color: var(--fyv-fg);
+}
+
+.fyv-muted {
+  font-family: var(--fyv-font-sans);
+  font-weight: var(--fyv-weight-regular);
+  font-size: var(--fyv-text-small);
+  line-height: var(--fyv-leading-normal);
+  color: var(--fyv-fg-muted);
+}
+
+.fyv-quiet {
+  font-family: var(--fyv-font-sans);
+  font-weight: var(--fyv-weight-regular);
+  font-size: var(--fyv-text-small);
+  line-height: var(--fyv-leading-relaxed);
+  color: var(--fyv-fg-quiet);
+}
+
+.fyv-caps {
+  font-family: var(--fyv-font-sans);
+  font-weight: var(--fyv-weight-medium);
+  font-size: var(--fyv-text-nano);
+  line-height: 1;
+  letter-spacing: var(--fyv-tracking-caps);
+  text-transform: uppercase;
+  color: var(--fyv-accent);
+}
+
+.fyv-caps-quiet {
+  font-family: var(--fyv-font-sans);
+  font-weight: var(--fyv-weight-medium);
+  font-size: var(--fyv-text-nano);
+  line-height: 1;
+  letter-spacing: var(--fyv-tracking-caps);
+  text-transform: uppercase;
+  color: var(--fyv-fg-quiet);
+}
+
+.fyv-highlight {
+  color: var(--fyv-fg);
+  background: linear-gradient(to bottom, transparent 62%, var(--fyv-highlight) 62%, var(--fyv-highlight) 94%, transparent 94%);
+  padding: 0 2px;
+  transition: background 400ms var(--fyv-ease-out);
+}
+
+.fyv-accent-text { color: var(--fyv-accent); }
+
+/* Ambient motion */
+@keyframes fyv-breathe {
+  0%, 100% { opacity: 0.65; }
+  50%      { opacity: 1;    }
+}
+@keyframes fyv-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-6px); }
+}
+@keyframes fyv-ripple {
+  0%   { transform: scale(0.8); opacity: 0.7; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+@keyframes fyv-wobble {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  25%      { transform: translateY(-1px) rotate(-0.5deg); }
+  75%      { transform: translateY(1px) rotate(0.5deg); }
+}
+@keyframes fyv-dots {
+  0%, 80%, 100% { opacity: 0.2; }
+  40%           { opacity: 1; }
+}
+
+.fyv-breathe { animation: fyv-breathe var(--fyv-dur-breath) var(--fyv-ease-breath) infinite; }
+.fyv-float   { animation: fyv-float 4800ms var(--fyv-ease-breath) infinite; }
+
+/* Ambient roaming orbs — large translate loops so the blobs drift across the
+   viewport rather than hovering. Each orb picks two of the four with a
+   different period to avoid looking synced. */
+@keyframes fyv-drift-a {
+  0%   { transform: translate(0, 0); }
+  25%  { transform: translate(14vw, 10vh); }
+  50%  { transform: translate(22vw, -8vh); }
+  75%  { transform: translate(6vw, -14vh); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes fyv-drift-b {
+  0%   { transform: translate(0, 0); }
+  25%  { transform: translate(-18vw, -6vh); }
+  50%  { transform: translate(-10vw, 14vh); }
+  75%  { transform: translate(8vw, 10vh); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes fyv-drift-c {
+  0%   { transform: translate(0, 0); }
+  33%  { transform: translate(10vw, -12vh); }
+  66%  { transform: translate(-14vw, 8vh); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes fyv-drift-d {
+  0%   { transform: translate(0, 0); }
+  20%  { transform: translate(-8vw, 12vh); }
+  60%  { transform: translate(16vw, 6vh); }
+  100% { transform: translate(0, 0); }
+}
+
+@keyframes fyv-orb-pop {
+  0%   { transform: scale(1);    opacity: 1; }
+  30%  { transform: scale(1.25); opacity: 0.95; }
+  100% { transform: scale(0);    opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fyv-orb { animation: none !important; }
+  .fyv-orb-inner { animation: none !important; }
+}
+
+/* ============ PAGE & ELEMENT TRANSITIONS ============ */
+
+@keyframes fyv-fade-up {
+  0%   { opacity: 0; transform: translateY(12px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes fyv-fade-in {
+  0%   { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes fyv-scale-in {
+  0%   { opacity: 0; transform: scale(0.96); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes fyv-highlight-paint {
+  0%   { background-size: 0% 100%; }
+  100% { background-size: 100% 100%; }
+}
+@keyframes fyv-bar-grow {
+  0% { width: 0%; }
+}
+
+.fyv-enter      { animation: fyv-fade-up 640ms var(--fyv-ease-out) both; }
+.fyv-enter-slow { animation: fyv-fade-up 900ms var(--fyv-ease-out) both; }
+.fyv-fade       { animation: fyv-fade-in 600ms var(--fyv-ease-out) both; }
+.fyv-pop        { animation: fyv-scale-in 700ms var(--fyv-ease-out) both; }
+
+/* Painted highlight — animated alternative to .fyv-highlight.
+   The marker sweeps across the phrase on first mount. */
+.fyv-highlight-paint {
+  color: var(--fyv-fg);
+  padding: 0 2px;
+  background-image: linear-gradient(
+    to bottom,
+    transparent 62%,
+    var(--fyv-highlight) 62%,
+    var(--fyv-highlight) 94%,
+    transparent 94%
+  );
+  background-repeat: no-repeat;
+  background-size: 0% 100%;
+  background-position: 0 0;
+  animation: fyv-highlight-paint 900ms var(--fyv-ease-out) 600ms both;
+  transition: background-image 400ms var(--fyv-ease-out);
+}
+
+/* Route-level wrapper: fade on every remount (Next's App Router
+   remounts route components on navigation, so this replays). */
+.frame {
+  width: 100%;
+  min-height: 100vh;
+  animation: fyv-fade-in 360ms var(--fyv-ease-out);
+}
+.frame[data-screen-label] {
+  animation: fyv-fade-up 480ms var(--fyv-ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fyv-enter,
+  .fyv-enter-slow,
+  .fyv-fade,
+  .fyv-pop,
+  .fyv-breathe,
+  .fyv-float,
+  .fyv-highlight-paint,
+  .frame,
+  .frame[data-screen-label] {
+    animation: none !important;
+  }
+  .fyv-highlight-paint { background-size: 100% 100%; }
+}

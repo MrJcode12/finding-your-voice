@@ -2,11 +2,22 @@
 
 export default function Error() {
   return (
-    <div className={"absolute inset-0 grid place-content-center"}>
-      <div className={"text-center"}>
-        <h1 className={"text-white"}>An unexpected error occurred</h1>
-        <p className={"text-gray-500"}>Please try again later</p>
-      </div>
+    <div
+      className="fyv-grid-bg"
+      style={{
+        minHeight: "100vh",
+        display: "grid",
+        placeContent: "center",
+        textAlign: "center",
+        padding: 48,
+      }}
+    >
+      <h1 className="fyv-h1" style={{ margin: 0, marginBottom: 8 }}>
+        Something went wrong
+      </h1>
+      <p style={{ color: "var(--fyv-fg-muted)", margin: 0 }}>
+        Please try again in a moment.
+      </p>
     </div>
   );
 }

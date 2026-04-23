@@ -1,0 +1,178 @@
+"use client";
+
+import * as React from "react";
+import {
+  useCallDurationTimestamp,
+  useMicFft,
+  useVoice,
+  type ConnectOptions,
+} from "@humeai/voice-react";
+import { useRouter } from "next/navigation";
+import { useAccent, useKaiName, useName } from "@/utils/fyv-profile";
+import {
+  isPushback,
+  saveSessionSnapshot,
+  type MessageEntry,
+} from "@/utils/session-capture";
+import type { EviConnectProps } from "@/lib/evi-types";
+import { HeroWaveform } from "./HeroWaveform";
+import { MicControl } from "./MicControl";
+import { SessionStartScreen } from "./SessionStartScreen";
+import { SessionTopBar } from "./SessionTopBar";
+import { TranscriptRibbon } from "./TranscriptRibbon";
+import { useThinking, useTranscript } from "./useVoiceSession";
+
+export default function SessionSurface(props: EviConnectProps) {
+  const router = useRouter();
+  const { status, connect, disconnect, messages, isPlaying, isMuted, mute, unmute } = useVoice();
+  const fft = useMicFft();
+  // Duration is tracked internally (for the scorecard) but intentionally not
+  // surfaced in-session — watching a clock count up creates implicit pressure.
+  const _timestamp = useCallDurationTimestamp();
+  void _timestamp;
+  const [kaiName] = useKaiName();
+  const [userName] = useName();
+  const [accent] = useAccent();
+
+  const transcript = useTranscript(messages);
+  const thinking = useThinking(status, messages, isPlaying);
+
+  const displayKaiName = kaiName || "Kai";
+  const kaiLabel = displayKaiName.toLowerCase();
+
+  // Capture pipeline — runs entirely in-memory during the session.
+  //
+  // `messageHistory` mirrors useTranscript's message-shaping but keeps every
+  // entry (not just the last N) with timestamps for the scorecard. We compute
+  // both messageHistory and pushbackCount from `messages` every render — they
+  // are pure derivations of a ref-stable array, so this is cheap and avoids
+  // the double-count foot-gun of an onMessage-side incrementing counter.
+  const messageHistory = React.useMemo<MessageEntry[]>(() => {
+    const out: MessageEntry[] = [];
+    for (const m of messages) {
+      if (m.type === "user_message" && m.message?.content) {
+        out.push({ who: "you", text: m.message.content });
+      } else if (m.type === "assistant_message" && m.message?.content) {
+        out.push({ who: "kai", text: m.message.content });
+      }
+    }
+    return out;
+  }, [messages]);
+
+  const pushbackCount = React.useMemo(
+    () =>
+      messageHistory.reduce(
+        (acc, m) => (m.who === "you" && isPushback(m.text) ? acc + 1 : acc),
+        0,
+      ),
+    [messageHistory],
+  );
+
+  // `sessionStartedAt` latches on the first "connected" transition so we don't
+  // retroactively move it when the hook re-runs.
+  const startedAtRef = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    if (status.value === "connected" && startedAtRef.current == null) {
+      startedAtRef.current = Date.now();
+    }
+  }, [status.value]);
+
+  const handleStart = React.useCallback(() => {
+    // Variables interpolate into the Hume system prompt ({{user_name}}, etc.).
+    // Keys must match the prompt exactly or Hume leaves the raw placeholder in
+    // place. Sent with the initial handshake — equivalent to firing
+    // `sendSessionSettings` immediately after connect, minus the race.
+    const variables = {
+      user_name: userName || "friend",
+      ai_name: displayKaiName,
+      user_color: accent,
+      datetime: new Date().toLocaleString("en-US", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+    };
+    const sessionSettings = {
+      type: "session_settings" as const,
+      ...(props.sessionSettings ?? {}),
+      variables: {
+        ...(props.sessionSettings?.variables ?? {}),
+        ...variables,
+      },
+    };
+    const connectOptions: ConnectOptions = {
+      auth:
+        props.apiKey != null
+          ? { type: "apiKey", value: props.apiKey }
+          : { type: "accessToken", value: props.accessToken },
+      sessionSettings,
+      configId: process.env.NEXT_PUBLIC_HUME_CONFIG_ID,
+    };
+    // Failures surface through `status.value`; the UI reflects them there.
+    connect(connectOptions).catch(() => {});
+  }, [connect, props, userName, displayKaiName, accent]);
+
+  const handleEnd = React.useCallback(async () => {
+    // Snapshot BEFORE disconnect+navigate — VoiceProvider unmounts and the
+    // messages array disappears with it.
+    saveSessionSnapshot({
+      startedAt: startedAtRef.current ?? Date.now(),
+      endedAt: Date.now(),
+      userName: userName || "",
+      kaiName: displayKaiName,
+      accent,
+      pushbackCount,
+      messageHistory,
+    });
+    await disconnect();
+    router.push("/closing");
+  }, [
+    disconnect,
+    router,
+    userName,
+    displayKaiName,
+    accent,
+    pushbackCount,
+    messageHistory,
+  ]);
+
+  if (status.value !== "connected") {
+    return (
+      <SessionStartScreen
+        kaiName={displayKaiName}
+        connecting={status.value === "connecting"}
+        onStart={handleStart}
+      />
+    );
+  }
+
+  return (
+    <div
+      className="fyv-grid-bg frame"
+      data-screen-label="session"
+      style={{
+        minHeight: "100vh",
+        display: "flex",
+        flexDirection: "column",
+        position: "relative",
+        overflow: "hidden",
+      }}
+    >
+      <SessionTopBar onEnd={() => void handleEnd()} />
+      <HeroWaveform
+        fft={fft}
+        thinking={thinking}
+        kaiLabel={kaiLabel}
+        isPlaying={isPlaying}
+        isMuted={isMuted}
+      />
+      <TranscriptRibbon entries={transcript} kaiLabel={kaiLabel} />
+      <MicControl
+        muted={isMuted}
+        onToggle={() => (isMuted ? unmute() : mute())}
+      />
+    </div>
+  );
+}
