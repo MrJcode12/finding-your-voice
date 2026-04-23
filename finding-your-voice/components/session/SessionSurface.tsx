@@ -16,6 +16,7 @@ import {
 } from "@/utils/session-capture";
 import type { EviConnectProps } from "@/lib/evi-types";
 import { HeroWaveform } from "./HeroWaveform";
+import { MicControl } from "./MicControl";
 import { SessionStartScreen } from "./SessionStartScreen";
 import { SessionTopBar } from "./SessionTopBar";
 import { TranscriptRibbon } from "./TranscriptRibbon";
@@ -23,7 +24,7 @@ import { useThinking, useTranscript } from "./useVoiceSession";
 
 export default function SessionSurface(props: EviConnectProps) {
   const router = useRouter();
-  const { status, connect, disconnect, messages, isPlaying } = useVoice();
+  const { status, connect, disconnect, messages, isPlaying, isMuted, mute, unmute } = useVoice();
   const fft = useMicFft();
   // Duration is tracked internally (for the scorecard) but intentionally not
   // surfaced in-session — watching a clock count up creates implicit pressure.
@@ -160,8 +161,18 @@ export default function SessionSurface(props: EviConnectProps) {
       }}
     >
       <SessionTopBar onEnd={() => void handleEnd()} />
-      <HeroWaveform fft={fft} thinking={thinking} kaiLabel={kaiLabel} isPlaying={isPlaying} />
+      <HeroWaveform
+        fft={fft}
+        thinking={thinking}
+        kaiLabel={kaiLabel}
+        isPlaying={isPlaying}
+        isMuted={isMuted}
+      />
       <TranscriptRibbon entries={transcript} kaiLabel={kaiLabel} />
+      <MicControl
+        muted={isMuted}
+        onToggle={() => (isMuted ? unmute() : mute())}
+      />
     </div>
   );
 }
