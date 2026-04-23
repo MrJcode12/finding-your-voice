@@ -1,5 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
+import { ipFromHeaders } from "@/lib/client-ip";
+import { check, POLICIES } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,6 +51,15 @@ function emptyScorecard(userName: string) {
 }
 
 export async function POST(req: Request) {
+  const limit = check(`scorecard:${ipFromHeaders(req.headers)}`, POLICIES.scorecard);
+  if (!limit.ok) {
+    const retryAfter = Math.ceil(limit.retryAfterMs / 1000);
+    return NextResponse.json(
+      { error: "You're going a bit fast — please wait a moment and try again." },
+      { status: 429, headers: { "Retry-After": String(retryAfter) } },
+    );
+  }
+
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
